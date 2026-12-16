@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 // 07/01/2027 às 21h05 de Brasília (UTC-3, sem horário de verão)
-const EMBARQUE_MS = Date.UTC(2027, 0, 8, 0, 5, 0);
+export const EMBARQUE_MS = Date.UTC(2027, 0, 8, 0, 5, 0);
 
 function pad(n: number) {
   return String(n).padStart(2, "0");

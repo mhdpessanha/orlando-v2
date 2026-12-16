@@ -22,3 +22,11 @@ export const PERIODO_INFO: Record<string, { label: string; cor: string }> = {
   tarde: { label: "TARDE", cor: "#f6c453" },
   noite: { label: "NOITE", cor: "#8f7bff" },
 };
+
+// early_entry da planilha: "sim" → "Early Entry"; vazio ou "nao" → sem selo;
+// outro texto ("8h30") → "Early Entry 8h30".
+export function earlyEntryLabel(valor: string | null): string | null {
+  const v = valor?.trim();
+  if (!v || /^n[aã]o$/i.test(v)) return null;
+  return /^sim$/i.test(v) ? "Early Entry" : `Early Entry ${v}`;
+}

@@ -1,4 +1,7 @@
 import type { KidsPlanItem, Person } from "@prisma/client";
+import { horaCurta } from "./format";
+
+export { horaCurta };
 
 // Plano das crianças: organiza as linhas de um dia (aba PlanoCriancas) em blocos,
 // itens fixos, grupos de alternativas (planos A/B/C) e a reserva do dia (plano D).
@@ -25,13 +28,6 @@ export type PlanoDoDia = { blocos: Bloco[]; reserva: KidsPlanItem[]; total: numb
 export function minutos(hora: string | null): number | null {
   const m = hora?.match(/^(\d{1,2}):(\d{2})/);
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
-}
-
-// "09:05" → "9h05"; "10:00" → "10h"
-export function horaCurta(hora: string): string {
-  const m = hora.match(/^(\d{1,2}):(\d{2})/);
-  if (!m) return hora;
-  return `${Number(m[1])}h${m[2] === "00" ? "" : m[2]}`;
 }
 
 export function faixaHoras(inicio: string | null, fim: string | null): string | null {
@@ -112,6 +108,46 @@ export function montarPlano(linhas: KidsPlanItem[]): PlanoDoDia {
   });
 
   return { blocos, reserva, total: itens.length };
+}
+
+// ── "Agora": o que está rolando neste horário e o que vem depois (home do modo viagem) ──
+
+const FIM_DO_DIA = 24 * 60;
+
+// Janela de uma entrada, em minutos do dia. Alternativas: do primeiro início ao
+// último fim. Sem hora de fim, vai até o fim do dia (mesma regra do selo "agora").
+export function janelaDaEntrada(e: Entrada): { inicio: number | null; fim: number } {
+  const itens = e.tipo === "item" ? [e.item] : e.opcoes.flatMap((o) => o.itens);
+  const comHora = itens.filter((i) => minutos(i.horaInicio) !== null);
+  if (comHora.length === 0) return { inicio: null, fim: FIM_DO_DIA };
+  return {
+    inicio: Math.min(...comHora.map((i) => minutos(i.horaInicio)!)),
+    fim: Math.max(...comHora.map((i) => minutos(i.horaFim) ?? FIM_DO_DIA)),
+  };
+}
+
+// antes = o dia ainda não começou · agora = tem coisa rolando · intervalo = entre
+// um item e outro · fim = acabou o que tinha hora · sem-hora = nada com horário
+export type Momento<T> = {
+  fase: "sem-hora" | "antes" | "agora" | "intervalo" | "fim";
+  agora: T[];
+  depois: T[]; // o que começa no próximo horário
+};
+
+export function momentoDoPlano<T extends { inicio: number | null; fim: number }>(
+  entradas: T[],
+  minuto: number,
+): Momento<T> {
+  const comHora = entradas
+    .filter((e): e is T & { inicio: number } => e.inicio !== null)
+    .sort((a, b) => a.inicio - b.inicio);
+  if (comHora.length === 0) return { fase: "sem-hora", agora: [], depois: [] };
+  const agora = comHora.filter((e) => e.inicio <= minuto && minuto < e.fim);
+  const futuras = comHora.filter((e) => e.inicio > minuto);
+  const depois = futuras.filter((e) => e.inicio === futuras[0].inicio);
+  const fase =
+    agora.length > 0 ? "agora" : futuras.length === 0 ? "fim" : minuto < comHora[0].inicio ? "antes" : "intervalo";
+  return { fase, agora, depois };
 }
 
 export function idsAtracoes(item: { atracaoIds: string | null }): string[] {

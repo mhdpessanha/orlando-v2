@@ -1,0 +1,115 @@
+// Testes da lógica pura do modo viagem (relógio de Orlando, fase da viagem,
+// "agora" do plano das crianças, voos do dia). Sem banco: npx tsx scripts/test-viagem.ts
+
+import assert from "node:assert/strict";
+import type { KidsPlanItem } from "@prisma/client";
+import { diasEntre, horaCurta, periodoDaHora, somarDias } from "../src/lib/format";
+import { earlyEntryLabel } from "../src/lib/parques";
+import { janelaDaEntrada, momentoDoPlano, montarPlano } from "../src/lib/planoCriancas";
+import { faseDaViagem, instanteOrlando, quandoVoo, relogioDaViagem } from "../src/lib/viagem";
+
+// ── relógio ──
+// 03:30 UTC de 09/01 ainda é 22h30 do dia 8 em Orlando (e 0h30 do dia 9 em Brasília)
+const virada = new Date(Date.UTC(2027, 0, 9, 3, 30));
+assert.deepEqual(relogioDaViagem(undefined, false, virada), { data: "2027-01-08", hora: "22:30", simulado: false });
+assert.deepEqual(relogioDaViagem("2027-01-11T15:10", true, virada), { data: "2027-01-11", hora: "15:10", simulado: true });
+assert.deepEqual(relogioDaViagem("2027-01-11", true, virada), { data: "2027-01-11", hora: "10:00", simulado: true });
+// só o admin simula; parâmetro torto é ignorado
+assert.equal(relogioDaViagem("2027-01-11T15:10", false, virada).simulado, false);
+assert.equal(relogioDaViagem("amanha", true, virada).simulado, false);
+assert.equal(relogioDaViagem("2027-13-45", true, virada).simulado, false);
+assert.equal(relogioDaViagem("2027-01-11T29:99", true, virada).hora, "10:00");
+assert.equal(instanteOrlando("2027-01-07", "19:05"), Date.UTC(2027, 0, 8, 0, 5));
+
+// ── fase ──
+const dias = [{ data: "2027-01-24" }, { data: "2027-01-07" }, { data: "2027-01-15" }];
+assert.equal(faseDaViagem("2027-01-06", dias), "antes");
+assert.equal(faseDaViagem("2027-01-07", dias), "durante");
+assert.equal(faseDaViagem("2027-01-24", dias), "durante");
+assert.equal(faseDaViagem("2027-01-25", dias), "depois");
+assert.equal(faseDaViagem("2027-01-10", []), "antes");
+
+// ── datas e horas ──
+assert.equal(somarDias("2027-01-31", 1), "2027-02-01");
+assert.equal(somarDias("2027-01-01", -1), "2026-12-31");
+assert.equal(diasEntre("2027-01-07", "2027-01-24"), 17);
+assert.equal(periodoDaHora("11:59"), "manha");
+assert.equal(periodoDaHora("12:00"), "tarde");
+assert.equal(periodoDaHora("18:00"), "noite");
+assert.equal(horaCurta("09:05"), "9h05");
+assert.equal(horaCurta("10:00"), "10h");
+assert.equal(horaCurta("09:37 (+1)"), "9h37 (+1)");
+assert.equal(earlyEntryLabel("sim"), "Early Entry");
+assert.equal(earlyEntryLabel("nao"), null);
+assert.equal(earlyEntryLabel("Não"), null);
+assert.equal(earlyEntryLabel(""), null);
+assert.equal(earlyEntryLabel(null), null);
+assert.equal(earlyEntryLabel("8h30"), "Early Entry 8h30");
+
+// ── voos do dia ──
+const ida = { data: "2027-01-07", saida: "21:05", chegada: "05:40 (+1)" };
+assert.equal(quandoVoo(ida, "2027-01-07"), "hoje");
+assert.equal(quandoVoo(ida, "2027-01-08"), "chegando");
+assert.equal(quandoVoo(ida, "2027-01-09"), null);
+assert.equal(quandoVoo({ ...ida, chegada: "23:25" }, "2027-01-08"), null);
+const madrugada = { data: "2027-01-08", saida: "1:35", chegada: "08:50" };
+assert.equal(quandoVoo(madrugada, "2027-01-07"), "madrugada");
+assert.equal(quandoVoo(madrugada, "2027-01-08"), "hoje");
+assert.equal(quandoVoo({ ...madrugada, saida: "13:10" }, "2027-01-07"), null);
+assert.equal(quandoVoo({ data: null, saida: null, chegada: null }, "2027-01-07"), null);
+
+// ── "agora" do plano das crianças ──
+let n = 0;
+function item(p: Partial<KidsPlanItem>): KidsPlanItem {
+  n += 1;
+  return {
+    id: `pc${n}`,
+    roteiroId: "r09",
+    ordem: n,
+    horaInicio: null,
+    horaFim: null,
+    bloco: "Manhã",
+    tipo: "todos",
+    plano: null,
+    titulo: `item ${n}`,
+    quem: null,
+    local: null,
+    atracaoIds: null,
+    detalhe: null,
+    videoUrl: null,
+    status: "fechado",
+    ...p,
+  } as KidsPlanItem;
+}
+const plano = montarPlano([
+  item({ horaInicio: "08:00", horaFim: "09:00" }),
+  item({ horaInicio: "09:10", horaFim: "10:20", tipo: "adultos" }),
+  item({ horaInicio: "09:10", horaFim: "10:00", tipo: "criancas", plano: "A" }),
+  item({ horaInicio: "09:30", horaFim: "10:20", tipo: "criancas", plano: "B" }),
+  item({ horaInicio: "14:45", bloco: "Tarde" }),
+  item({ plano: "D", bloco: "Reserva" }),
+]);
+const entradas = plano.blocos.flatMap((b) => b.entradas);
+assert.equal(plano.reserva.length, 1, "plano D fica fora da linha do tempo");
+const janelas = entradas.map(janelaDaEntrada);
+assert.deepEqual(janelas, [
+  { inicio: 480, fim: 540 },
+  { inicio: 550, fim: 620 },
+  { inicio: 550, fim: 620 }, // A e B juntos: do primeiro início ao último fim
+  { inicio: 885, fim: 1440 }, // sem hora de fim vai até o fim do dia
+]);
+const m = (hora: string) => {
+  const [h, min] = hora.split(":").map(Number);
+  const r = momentoDoPlano(janelas, h * 60 + min);
+  return [r.fase, r.agora.length, r.depois.length];
+};
+assert.deepEqual(m("07:00"), ["antes", 0, 1]);
+assert.deepEqual(m("08:30"), ["agora", 1, 2]);
+assert.deepEqual(m("09:00"), ["intervalo", 0, 2]); // o fim não conta; 9h10 ainda não começou
+assert.deepEqual(m("09:40"), ["agora", 2, 1]);
+assert.deepEqual(m("12:00"), ["intervalo", 0, 1]);
+assert.deepEqual(m("23:00"), ["agora", 1, 0]);
+assert.deepEqual(momentoDoPlano(janelas.slice(0, 3), 13 * 60), { fase: "fim", agora: [], depois: [] });
+assert.equal(momentoDoPlano([{ inicio: null, fim: 1440 }], 600).fase, "sem-hora");
+
+console.log("ok: modo viagem");

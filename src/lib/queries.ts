@@ -3,8 +3,9 @@ import { criancaPode, soCriancas } from "./atracoes";
 import { avatarVariant } from "./avatars";
 import { avatarDaPessoa, caricatura, type AvatarInfo } from "./caricaturas";
 import { db } from "./db";
-import { hojeBrasilia, moeda, parseISO } from "./format";
+import { hojeBrasilia, mesmoDiaMes, moeda, parseISO, somarDias } from "./format";
 import { magiaOrdemDoDia } from "./magia";
+import { quandoVoo } from "./viagem";
 
 export const TRIP_INICIO = "2027-01-07";
 export const TRIP_FIM = "2027-01-24";
@@ -19,8 +20,9 @@ export function marcoFeito(status: string | null): boolean {
   return !!status && /feit|conclu|^ok$|resolvid/i.test(status);
 }
 
-export async function getHomeData() {
-  const hoje = hojeBrasilia();
+// `hoje` = data-base dos marcos e dos próximos dias: Brasília antes da viagem;
+// durante ela, a home passa a data de Orlando.
+export async function getHomeData(hoje = hojeBrasilia()) {
   const [pessoas, diasParque, estadias, totalFatos, dias] = await Promise.all([
     db.person.count(),
     db.day.count({ where: { parqueCode: { not: null } } }),
@@ -100,6 +102,78 @@ export function pessoasDoDia(quem: string | null, pessoas: Person[]): Person[] {
   const alvo = quem.toLowerCase();
   return pessoas.filter((p) => alvo.includes(p.nome.toLowerCase()));
 }
+
+// ── Modo viagem: tudo que a home mostra sobre o dia de hoje (data de Orlando) ──
+
+export async function getHoje(user: { id: string; nucleo: string }, hoje: string) {
+  const doDia = await db.day.findFirst({ where: { data: hoje } });
+  if (!doDia) return null;
+  const detalhe = await getDiaDetalhe(doDia.id);
+  if (!detalhe) return null;
+  const { dia, agenda, pessoas } = detalhe;
+
+  const grupo = GRUPO_DO_NUCLEO[user.nucleo] ?? "familia";
+  const ontem = somarDias(hoje, -1);
+  const amanhaData = somarDias(hoje, 1);
+  const [plano, voosDoGrupo, todasEstadias, amanhaDia, atracoes] = await Promise.all([
+    db.kidsPlanItem.findMany({ where: { roteiroId: dia.id } }),
+    db.flight.findMany({
+      where: { grupo, data: { in: [ontem, hoje, amanhaData] } },
+      orderBy: [{ data: "asc" }, { saida: "asc" }, { id: "asc" }],
+    }),
+    getEstadias(),
+    detalhe.proximo ? db.day.findUnique({ where: { id: detalhe.proximo.id } }) : null,
+    dia.parqueCode ? getAtracoes(user, dia.parqueCode) : null,
+  ]);
+
+  const voos = voosDoGrupo.flatMap((v) => {
+    const q = quandoVoo(v, hoje);
+    return q ? [{ voo: v, quando: q }] : [];
+  });
+
+  // Casas de hoje: onde se dorme (hospedagem_noite) + check-in e check-out do dia
+  const daNoite = new Set(detalhe.estadias.map((e) => e.id));
+  const estadias = todasEstadias
+    .filter((e) => daNoite.has(e.id) || e.checkin === hoje || e.checkout === hoje)
+    .map((e) => ({
+      estadia: e,
+      noite: daNoite.has(e.id),
+      checkin: e.checkin === hoje,
+      checkout: e.checkout === hoje,
+    }))
+    // quem sai vem antes de quem entra
+    .sort((a, b) => Number(b.checkout && !b.noite) - Number(a.checkout && !a.noite));
+
+  const agendaAmanha = amanhaDia ? await db.agendaItem.findMany({ where: { roteiroId: amanhaDia.id } }) : [];
+  agendaAmanha.sort(
+    (a, b) => (PERIODO_RANK[a.periodo] ?? 9) - (PERIODO_RANK[b.periodo] ?? 9) || a.ordem - b.ordem,
+  );
+
+  const doParque = atracoes?.parque?.code === dia.parqueCode ? atracoes : null;
+  const imperdiveis = doParque
+    ? rankingFamilia(doParque.itens)
+        .filter((i) => i.media !== null)
+        .slice(0, 3)
+        .map((i) => i.atracao.nome)
+    : [];
+
+  return {
+    dia,
+    grupo,
+    numeroDoDia: detalhe.numeroDoDia,
+    totalDias: detalhe.totalDias,
+    agenda,
+    plano,
+    pessoas,
+    aniversariantes: pessoas.filter((p) => p.aniversario && mesmoDiaMes(p.aniversario, dia.data)),
+    voos,
+    estadias,
+    amanha: amanhaDia && { dia: amanhaDia, comecaCom: agendaAmanha[0] ?? null },
+    imperdiveis,
+  };
+}
+
+export type Hoje = NonNullable<Awaited<ReturnType<typeof getHoje>>>;
 
 // Ordem estável da planilha (ids p01, p02…) + índice dentro do núcleo pro avatar.
 export async function getPessoas() {
