@@ -21,6 +21,14 @@ export function relogioDaViagem(simular: string | undefined, admin: boolean, ago
   return { ...agoraOrlando(agora), simulado: false };
 }
 
+// Home de um dia específico da viagem (?dia=AAAA-MM-DD), com a hora de verdade.
+// É o que o service worker salva de antemão pra abrir sem conexão — a home de "/"
+// é sempre a do dia em que foi pedida. Vale pra qualquer logado, só em dia do roteiro.
+export function relogioDoDia(dia: string | undefined, dias: { data: string }[], agora = new Date()): Relogio | null {
+  if (!dia || !dias.some((d) => d.data === dia)) return null;
+  return { data: dia, hora: agoraOrlando(agora).hora, simulado: false };
+}
+
 export type FaseViagem = "antes" | "durante" | "depois";
 
 // Do primeiro ao último dia do Roteiro (datas de Orlando) é "durante".

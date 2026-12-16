@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { SparkleIcon } from "@/components/icons";
+import { LimparOffline } from "@/components/Offline";
 import { loginAction, type LoginState } from "./actions";
 
 const initialState: LoginState = {};
@@ -11,6 +12,7 @@ export default function LoginForm() {
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col justify-center px-[22px] py-10">
+      <LimparOffline />
       <div className="mb-9 flex flex-col items-center gap-3 text-center">
         <SparkleIcon width={34} height={34} className="text-gold" />
         <h1 className="font-display text-[28px] font-semibold tracking-[0.5px]">Orlando 2027</h1>

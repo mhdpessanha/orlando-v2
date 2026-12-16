@@ -6,7 +6,8 @@ import type { KidsPlanItem } from "@prisma/client";
 import { diasEntre, horaCurta, periodoDaHora, somarDias } from "../src/lib/format";
 import { earlyEntryLabel } from "../src/lib/parques";
 import { janelaDaEntrada, momentoDoPlano, montarPlano } from "../src/lib/planoCriancas";
-import { faseDaViagem, instanteOrlando, quandoVoo, relogioDaViagem } from "../src/lib/viagem";
+import { paginasOffline, quandoSalvou } from "../src/lib/offline";
+import { faseDaViagem, instanteOrlando, quandoVoo, relogioDaViagem, relogioDoDia } from "../src/lib/viagem";
 
 // ── relógio ──
 // 03:30 UTC de 09/01 ainda é 22h30 do dia 8 em Orlando (e 0h30 do dia 9 em Brasília)
@@ -112,4 +113,45 @@ assert.deepEqual(m("23:00"), ["agora", 1, 0]);
 assert.deepEqual(momentoDoPlano(janelas.slice(0, 3), 13 * 60), { fase: "fim", agora: [], depois: [] });
 assert.equal(momentoDoPlano([{ inicio: null, fim: 1440 }], 600).fase, "sem-hora");
 
-console.log("ok: modo viagem");
+// ── rede de segurança: o que fica salvo no aparelho ──
+// home de um dia fixo (?dia=): só dia do roteiro, com a hora de verdade
+assert.deepEqual(relogioDoDia("2027-01-15", dias, virada), { data: "2027-01-15", hora: "22:30", simulado: false });
+assert.equal(relogioDoDia("2027-01-16", dias, virada), null);
+assert.equal(relogioDoDia(undefined, dias, virada), null);
+assert.equal(relogioDoDia("x", dias, virada), null);
+
+const roteiro = [
+  { id: "r07", data: "2027-01-07" },
+  { id: "r08", data: "2027-01-08" },
+  { id: "r09", data: "2027-01-09" },
+  { id: "r10", data: "2027-01-10" },
+];
+const urls = (hoje: string) => paginasOffline(roteiro, ["r09"], hoje).map((p) => p.url);
+// antes da viagem não tem home de dia; dois dias antes já entra a do primeiro dia
+assert.equal(urls("2026-12-16").some((u) => u.startsWith("/?dia=")), false);
+assert.deepEqual(urls("2027-01-05").filter((u) => u.startsWith("/?dia=")), ["/?dia=2027-01-07"]);
+// durante: hoje, amanhã e depois — sem passar do último dia
+assert.deepEqual(urls("2027-01-09").filter((u) => u.startsWith("/?dia=")), ["/?dia=2027-01-09", "/?dia=2027-01-10"]);
+assert.equal(urls("2027-01-11").some((u) => u.startsWith("/?dia=")), false);
+// "/" vem primeiro; os dias que ainda vêm antes dos que passaram; plano só onde existe
+const u = urls("2027-01-09");
+assert.equal(u[0], "/");
+assert.ok(u.indexOf("/roteiro/r09") < u.indexOf("/roteiro/r10") && u.indexOf("/roteiro/r10") < u.indexOf("/roteiro/r07"));
+assert.ok(u.includes("/roteiro/r09/criancas") && !u.includes("/roteiro/r10/criancas"));
+assert.equal(new Set(u).size, u.length, "sem página repetida");
+for (const fixa of ["/voos", "/hospedagens", "/roteiro", "/roteiro/criancas", "/guia", "/financeiro", "/compras"]) {
+  assert.ok(u.includes(fixa), fixa);
+}
+// as listas de atrações entram sem as centenas de fotos
+assert.deepEqual(
+  paginasOffline(roteiro, [], "2027-01-09").filter((p) => p.imagens === false).map((p) => p.url),
+  ["/roteiro/atracoes", "/roteiro/atracoes?ver=criancas"],
+);
+
+const as14h32 = new Date(2027, 0, 9, 14, 32).getTime();
+assert.equal(quandoSalvou(as14h32, new Date(2027, 0, 9, 18, 0).getTime()), "hoje às 14h32");
+assert.equal(quandoSalvou(as14h32, new Date(2027, 0, 10, 0, 5).getTime()), "ontem às 14h32");
+assert.equal(quandoSalvou(as14h32, new Date(2027, 0, 12, 9, 0).getTime()), "em 09/01 às 14h32");
+assert.equal(quandoSalvou(new Date(2027, 0, 9, 9, 5).getTime(), as14h32), "hoje às 9h05");
+
+console.log("ok: modo viagem e rede de segurança");

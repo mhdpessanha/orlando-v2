@@ -21,8 +21,9 @@ export function marcoFeito(status: string | null): boolean {
 }
 
 // `hoje` = data-base dos marcos e dos próximos dias: Brasília antes da viagem;
-// durante ela, a home passa a data de Orlando.
-export async function getHomeData(hoje = hojeBrasilia()) {
+// durante ela, a home passa a data de Orlando. `magiaEm` = instante que escolhe a
+// Magia do dia (a home salva de antemão pra um dia futuro mostra a daquele dia).
+export async function getHomeData(hoje = hojeBrasilia(), magiaEm = new Date()) {
   const [pessoas, diasParque, estadias, totalFatos, dias] = await Promise.all([
     db.person.count(),
     db.day.count({ where: { parqueCode: { not: null } } }),
@@ -33,7 +34,7 @@ export async function getHomeData(hoje = hojeBrasilia()) {
 
   const magia =
     totalFatos > 0
-      ? await db.magicFact.findFirst({ where: { ordem: magiaOrdemDoDia(totalFatos) } })
+      ? await db.magicFact.findFirst({ where: { ordem: magiaOrdemDoDia(totalFatos, magiaEm) } })
       : null;
 
   // status é texto livre (feito/concluído…), então o filtro fica em memória

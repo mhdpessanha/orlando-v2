@@ -28,7 +28,7 @@ import {
   GRUPO_DO_NUCLEO,
   indicePorNucleo,
 } from "@/lib/queries";
-import { faseDaViagem, relogioDaViagem } from "@/lib/viagem";
+import { faseDaViagem, relogioDaViagem, relogioDoDia } from "@/lib/viagem";
 import BarraSimulacao from "./_home/BarraSimulacao";
 import { CardCompras, CardDecisoes, CardMagia, ListaMarcos, StarField } from "./_home/Cards";
 import HomeViagem from "./_home/HomeViagem";
@@ -60,14 +60,25 @@ function HeroDepois({ totalDias }: { totalDias: number }) {
   );
 }
 
-export default async function HomePage({ searchParams }: { searchParams: Promise<{ simular?: string }> }) {
-  const [{ simular }, session, dias] = await Promise.all([searchParams, getSession(), getDias()]);
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ simular?: string; dia?: string }>;
+}) {
+  const [{ simular, dia }, session, dias] = await Promise.all([searchParams, getSession(), getDias()]);
   // Relógio de Orlando; o admin pode simular um momento da viagem (?simular=)
-  const relogio = relogioDaViagem(simular, session?.user.papel === "admin");
+  const real = relogioDaViagem(simular, session?.user.papel === "admin");
+  // ?dia= é a home de um dia da viagem, salva de antemão pra abrir sem conexão
+  const fixo = real.simulado ? null : relogioDoDia(dia, dias);
+  const relogio = fixo ?? real;
+  const diasDoRoteiro = dias.map((d) => ({ id: d.id, data: d.data }));
   const fase = faseDaViagem(relogio.data, dias);
   // Antes da viagem o "hoje" dos marcos é o de Brasília; durante ela, o de Orlando
   const base = fase === "durante" || relogio.simulado ? relogio.data : hojeBrasilia();
-  const { chips, magia, marcos, proximosDias, totalDias } = await getHomeData(base);
+  const { chips, magia, marcos, proximosDias, totalDias } = await getHomeData(
+    base,
+    fixo ? new Date(`${fixo.data}T15:00:00Z`) : undefined, // meio-dia de Brasília daquele dia
+  );
 
   // Modo viagem: do primeiro ao último dia do roteiro a home é o dia de hoje
   if (fase === "durante" && session) {
@@ -79,7 +90,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     if (hoje) {
       return (
         <div className="flex flex-col gap-[26px] pt-[26px]">
-          <ViraODia relogio={relogio} />
+          <ViraODia relogio={relogio} dias={diasDoRoteiro} diaFixo={!!fixo} />
           {relogio.simulado && <BarraSimulacao relogio={relogio} />}
           <HomeViagem hoje={hoje} relogio={relogio} />
           {decisoes && decisoes.abertas > 0 && <CardDecisoes decisoes={decisoes} />}
@@ -111,7 +122,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
   return (
     <div className="flex flex-col gap-[26px] pt-[26px]">
-      <ViraODia relogio={relogio} />
+      <ViraODia relogio={relogio} dias={diasDoRoteiro} diaFixo={!!fixo} />
       {relogio.simulado && <BarraSimulacao relogio={relogio} />}
       <section className="relative pb-1.5 pt-[18px] text-center">
         <div className="absolute -top-1.5 left-1/2 h-[280px] w-[280px] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(143,123,255,0.32)_0%,rgba(143,123,255,0)_68%)]" />
