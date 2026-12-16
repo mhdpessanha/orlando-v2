@@ -21,6 +21,8 @@ export function middleware(req: NextRequest) {
   return NextResponse.next();
 }
 
+// sw.js fica de fora: o navegador precisa conseguir atualizar o service worker
+// mesmo com a sessão vencida (o arquivo não tem dado nenhum).
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|manifest.webmanifest|icons/).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|manifest.webmanifest|sw.js|icons/).*)"],
 };

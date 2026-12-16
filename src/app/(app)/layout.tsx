@@ -2,8 +2,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import Avatar from "@/components/Avatar";
-import { somarDias } from "@/lib/format";
-import { getAvatares, getDecisoesResumo, TRIP_INICIO } from "@/lib/queries";
+import { AvisoOffline, StatusOffline } from "@/components/Offline";
+import { agoraOrlando, somarDias } from "@/lib/format";
+import { paginasOffline } from "@/lib/offline";
+import { getAvatares, getDecisoesResumo, getDias, getDiasDoPlano, TRIP_INICIO } from "@/lib/queries";
 import { ChatIcon, SparkleIcon } from "@/components/icons";
 import NavPill from "@/components/NavPill";
 import SyncButton from "@/components/SyncButton";
@@ -13,7 +15,18 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const session = await getSession();
   if (!session) redirect("/login");
   const { user } = session;
-  const [avatarDe, decisoes] = await Promise.all([getAvatares(), getDecisoesResumo(session.userId)]);
+  const [avatarDe, decisoes, dias, diasDoPlano] = await Promise.all([
+    getAvatares(),
+    getDecisoesResumo(session.userId),
+    getDias(),
+    getDiasDoPlano(),
+  ]);
+  // o que o service worker salva no aparelho pra abrir sem conexão (public/sw.js)
+  const offline = paginasOffline(
+    dias,
+    diasDoPlano.filter((d) => d.itens > 0).map((d) => d.id),
+    agoraOrlando().data,
+  );
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col pb-[18px] pt-6">
@@ -36,11 +49,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       </header>
 
+      <AvisoOffline paginas={offline} />
+
       <main className="flex-grow px-[22px]">{children}</main>
 
       <NavPill decisoes={decisoes} />
 
-      <footer className="mt-5 flex items-center justify-center gap-3 px-[22px] text-[11px] font-bold text-ink-faint">
+      <footer className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-[22px] text-[11px] font-bold text-ink-faint">
         <span>
           {user.name} · núcleo {user.nucleo}
         </span>
@@ -70,6 +85,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </>
         )}
       </footer>
+      <StatusOffline paginas={offline} />
     </div>
   );
 }
