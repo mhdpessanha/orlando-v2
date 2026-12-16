@@ -21,6 +21,7 @@ import {
   getDias,
   getEstadias,
   getFinanceiro,
+  getAlbumFotos,
   getGuia,
   getPendencias,
   getPessoas,
@@ -203,8 +204,13 @@ async function secaoMarcos(): Promise<string> {
 }
 
 async function secaoGuia(): Promise<string> {
-  const secoes = await getGuia();
+  const [secoes, album] = await Promise.all([getGuia(), getAlbumFotos()]);
   const linhas = ["## Guia da viagem"];
+  if (album) {
+    linhas.push(
+      `• ${album.titulo}: as fotos de todo mundo ficam num álbum compartilhado${album.onde ? ` no ${album.onde}` : ""}, fora do site — ${album.url} (botão na tela Início e no topo do Guia)`,
+    );
+  }
   for (const { secao, itens } of secoes) {
     linhas.push(`### ${secao}`);
     for (const g of itens) {

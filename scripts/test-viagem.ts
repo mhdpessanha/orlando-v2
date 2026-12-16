@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import type { KidsPlanItem } from "@prisma/client";
 import { diasEntre, horaCurta, periodoDaHora, somarDias } from "../src/lib/format";
+import { linkDoAlbum, ondeFicaOAlbum } from "../src/lib/fotos";
 import { earlyEntryLabel } from "../src/lib/parques";
 import { janelaDaEntrada, momentoDoPlano, montarPlano } from "../src/lib/planoCriancas";
 import { paginasOffline, quandoSalvou } from "../src/lib/offline";
@@ -154,4 +155,16 @@ assert.equal(quandoSalvou(as14h32, new Date(2027, 0, 10, 0, 5).getTime()), "onte
 assert.equal(quandoSalvou(as14h32, new Date(2027, 0, 12, 9, 0).getTime()), "em 09/01 às 14h32");
 assert.equal(quandoSalvou(new Date(2027, 0, 9, 9, 5).getTime(), as14h32), "hoje às 9h05");
 
-console.log("ok: modo viagem e rede de segurança");
+// ── álbum de fotos: o link vem do conteudo da linha "fotos" do Guia ──
+assert.equal(linkDoAlbum("https://photos.app.goo.gl/AbC123"), "https://photos.app.goo.gl/AbC123");
+assert.equal(linkDoAlbum("Álbum da viagem: https://photos.app.goo.gl/AbC123. Mandem tudo!"), "https://photos.app.goo.gl/AbC123");
+assert.equal(linkDoAlbum("link\nhttps://photos.google.com/share/x?key=y\n(original)"), "https://photos.google.com/share/x?key=y");
+assert.equal(linkDoAlbum("http://sem-https.example/album"), null);
+assert.equal(linkDoAlbum("ainda vou criar"), null);
+assert.equal(linkDoAlbum(null), null);
+assert.equal(ondeFicaOAlbum("https://photos.app.goo.gl/AbC123"), "Google Fotos");
+assert.equal(ondeFicaOAlbum("https://photos.google.com/share/x"), "Google Fotos");
+assert.equal(ondeFicaOAlbum("https://www.icloud.com/sharedalbum/#B0x"), null);
+assert.equal(ondeFicaOAlbum("https://photos.google.com.exemplo.net/x"), null);
+
+console.log("ok: modo viagem, rede de segurança e álbum de fotos");

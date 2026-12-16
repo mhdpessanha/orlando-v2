@@ -16,6 +16,7 @@ import { avatarDaPessoa } from "@/lib/caricaturas";
 import { diaNumero, diaSemanaCurto, diaMes, hojeBrasilia } from "@/lib/format";
 import { PARQUE_INFO } from "@/lib/parques";
 import {
+  getAlbumFotos,
   getAtracoesResumo,
   getProgressoCriancas,
   getComprasResumo,
@@ -30,7 +31,7 @@ import {
 } from "@/lib/queries";
 import { faseDaViagem, relogioDaViagem, relogioDoDia } from "@/lib/viagem";
 import BarraSimulacao from "./_home/BarraSimulacao";
-import { CardCompras, CardDecisoes, CardMagia, ListaMarcos, StarField } from "./_home/Cards";
+import { CardCompras, CardDecisoes, CardFotos, CardMagia, ListaMarcos, StarField } from "./_home/Cards";
 import HomeViagem from "./_home/HomeViagem";
 import ViraODia from "./_home/ViraODia";
 
@@ -75,10 +76,13 @@ export default async function HomePage({
   const fase = faseDaViagem(relogio.data, dias);
   // Antes da viagem o "hoje" dos marcos é o de Brasília; durante ela, o de Orlando
   const base = fase === "durante" || relogio.simulado ? relogio.data : hojeBrasilia();
-  const { chips, magia, marcos, proximosDias, totalDias } = await getHomeData(
-    base,
-    fixo ? new Date(`${fixo.data}T15:00:00Z`) : undefined, // meio-dia de Brasília daquele dia
-  );
+  const [{ chips, magia, marcos, proximosDias, totalDias }, album] = await Promise.all([
+    getHomeData(
+      base,
+      fixo ? new Date(`${fixo.data}T15:00:00Z`) : undefined, // meio-dia de Brasília daquele dia
+    ),
+    getAlbumFotos(),
+  ]);
 
   // Modo viagem: do primeiro ao último dia do roteiro a home é o dia de hoje
   if (fase === "durante" && session) {
@@ -93,6 +97,7 @@ export default async function HomePage({
           <ViraODia relogio={relogio} dias={diasDoRoteiro} diaFixo={!!fixo} />
           {relogio.simulado && <BarraSimulacao relogio={relogio} />}
           <HomeViagem hoje={hoje} relogio={relogio} />
+          {album && <CardFotos album={album} />}
           {decisoes && decisoes.abertas > 0 && <CardDecisoes decisoes={decisoes} />}
           {compras && <CardCompras compras={compras} />}
           {magia && <CardMagia magia={magia} legenda="uma curiosidade por dia, agora vendo de perto" />}
@@ -154,6 +159,8 @@ export default async function HomePage({
           )}
         </div>
       </section>
+
+      {album && fase === "depois" && <CardFotos album={album} />}
 
       <section className="flex flex-col items-center gap-3.5">
         {turma.length > 0 ? (
@@ -277,6 +284,9 @@ export default async function HomePage({
       )}
 
       {compras && <CardCompras compras={compras} />}
+
+      {/* depois da viagem o álbum sobe pro topo (logo abaixo do herói) */}
+      {album && fase !== "depois" && <CardFotos album={album} />}
 
       {magia && <CardMagia magia={magia} legenda="uma curiosidade nova por dia, até a gente ver de perto" />}
 

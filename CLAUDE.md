@@ -52,6 +52,7 @@ Site privado da viagem em família a Orlando (07–24/01/2027, 9 pessoas), auto-
 Enums: `parque_code` ∈ MK, EP, AK, HS, USF, IOA, EPIC, SW, PEPPA (vazio = dia sem parque) · `periodo` ∈ manha, tarde, noite · `grupo` (voos) ∈ familia, gabi, vm · `nucleo` ∈ pessanha, gabi, vitor, mariana · `tipo` (turma) ∈ adulto, crianca · `papel` ∈ admin, membro, perfil · `status` (voos/marcos) ∈ emitido/pendente/feito etc. — validar como string curta, não travar em lista fechada.
 
 - **`early_entry` (Roteiro):** `sim` = chip "Early Entry"; vazio ou `nao` = sem chip; qualquer outro texto (ex.: `8h30`) = "Early Entry 8h30" (`earlyEntryLabel` em `src/lib/parques.ts`).
+- **Guia: a linha com `id` = `fotos` é reservada** — é o álbum compartilhado das fotos (tela 17): `titulo` = texto do botão, `conteudo` = o link do álbum (pode ter texto em volta; vale o primeiro `https://`); `secao` e `ordem` são obrigatórios mas não aparecem. Ela não entra na lista do Guia. Sem a linha (ou sem link), o botão não existe.
 - **Colunas opcionais** (marcadas acima): se o cabeçalho não existe na aba, a coluna é lida como vazia e a aba NÃO falha. São o conteúdo do "card expandido" (folha de detalhe que abre ao tocar no card em Guia, Voos, Hospedagens e no título da pergunta em Decisões). Texto longo com quebras de linha é respeitado.
 - **Financeiro (refeito em 04/09/2026; a aba `Financeiro` antiga não existe mais):** `Pacote` = valor fechado que cada núcleo deve ao Murilo (pacote completo: voos + ingressos + hospedagem). `Pagamentos` = lançamentos recebidos; o site soma e calcula pago/falta (nunca há campo "valor_pago" acumulado). `Gastos` = o que ainda sai do bolso do Murilo (só admin; `status` feito/pago = concluído; gasto com saldo entra no radar de Pendências). `Levar` = "quanto levar" por categoria (`nucleo` = `todos` ou específico; `base` texto livre: "por dia por adulto"). As 4 abas são opcionais no sync. Visibilidade: núcleo vê só o próprio Pacote, os próprios Pagamentos e Levar (todos + o seu); admin vê tudo — filtrado no server.
 - **Pendencias (só admin):** aba opcional — se não existir na planilha, o sync marca `ausente` e segue sem erro. `status` vazio = aberta; feito/feita/ok/concluída = feita. Tela `/pendencias` (redirect pra home se não for admin; link no rodapé só pro admin) mostra a lista da aba + um "radar" automático: voos não emitidos, hospedagens sem confirmação, marcos com data passada sem "feito", itens do Guia sem conteúdo, financeiro com restante > 0.
@@ -115,6 +116,8 @@ Tokens (pro `tailwind.config`):
     - Mudou o formato do que fica salvo? Trocar `VERSAO` no `sw.js` (os caches antigos são apagados na ativação). Testes da lógica pura em `scripts/test-viagem.ts`.
     - **Antes de viajar:** rodar `scripts/checar-mini.sh` no Mini (só lê): religar sozinho depois de queda de energia, não dormir, login automático (o Docker e o launchd do deploy só sobem com o usuário logado), FileVault, atualização automática do macOS, containers do site e do tunnel com `restart`, launchd do deploy, site respondendo por dentro e por fora, disco, backup e último sync.
 
+17. **Fotos** — desde 16/12/2026. As fotos ficam num **álbum compartilhado do Google Fotos**, fora do site (decisão de 16/12/2026: tem Android na turma, e o álbum compartilhado do iCloud reduz foto e vídeo; cada um envia em qualidade original, de preferência no Wi-Fi do hotel). O site só leva até lá: `CardFotos` na home (no modo viagem logo depois do bloco de hoje; depois da viagem, logo abaixo do herói) e um atalho no topo do Guia, abrindo em nova aba (`target="_blank"`). O link vem da linha `fotos` da aba Guia (`src/lib/fotos.ts`, `getAlbumFotos`) e entra no assistente "Pergunte". **Sem galeria dentro do site:** a API do Google Fotos não lê mais álbuns do usuário, e upload no site/Mini segue fora de questão.
+
 ## Ordem de ataque
 
 - **M1:** scaffold + auth + Docker + deploy no ar com home mínima (countdown real). Deploy cedo — a família já acessa.
@@ -125,10 +128,10 @@ Tokens (pro `tailwind.config`):
 ## Roadmap pós-MVP
 
 - **Fase 2 — Hype (nov–dez/2026):** ~~wishlist de atrações~~ (feita em 29/09/2026: tela 12) · trivia dos parques com ranking entre os 6 adultos · clima de janeiro + crowd calendar (API queue-times).
-- **Fase 3 — Modo viagem (jan/2027):** ~~a partir de 07/01 a home vira "hoje"~~ (feita em 16/12/2026: tela 15) · galeria do álbum compartilhado do iCloud organizada por dia · wishlist vira checklist de "feito!".
-- **Fotos:** iCloud Shared Album via webstream (API não oficial; lib `ICloud-Shared-Album` no npm). Google Photos descartado: desde 31/03/2025 a Library API não lê mais álbuns do usuário. Validar com um álbum de teste antes da Fase 3; fallback: Immich no server ou upload simples.
+- **Fase 3 — Modo viagem (jan/2027):** ~~a partir de 07/01 a home vira "hoje"~~ (feita em 16/12/2026: tela 15) · ~~galeria de fotos~~ (virou botão pro álbum do Google Fotos: tela 17) · wishlist vira checklist de "feito!".
+- **Fotos:** resolvido em 16/12/2026 com o álbum compartilhado do Google Fotos + botão no site (tela 17). Histórico: a ideia era uma galeria por dia lendo um álbum do iCloud (API não oficial, lib `ICloud-Shared-Album`), descartada porque tem Android na turma e o álbum do iCloud reduz a qualidade; galeria lendo o Google Fotos não dá (desde 31/03/2025 a Library API não lê mais álbuns do usuário); Immich no Mini não cabe (8 GB, ~20 containers, envio pelo tunnel).
 - **Fora de escopo (reavaliar pós-MVP):** notificações push/Telegram · rateio detalhado de despesas (fica na planilha).
 
 ## Não fazer
 
-CRUD de conteúdo · financeiro cross-núcleo · upload de arquivos/documentos · light mode · i18n · Google Photos (galeria será iCloud shared album, fase 3) · Express/terceiros no backend além do Next · dependências pesadas de UI (nada de MUI/Chakra — Tailwind puro).
+CRUD de conteúdo · financeiro cross-núcleo · upload de arquivos/documentos · light mode · i18n · galeria de fotos dentro do site (as fotos ficam no álbum do Google Fotos; o site só tem o botão) · Express/terceiros no backend além do Next · dependências pesadas de UI (nada de MUI/Chakra — Tailwind puro).
