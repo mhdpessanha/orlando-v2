@@ -90,6 +90,8 @@ const FIXTURE: Record<string, unknown[][]> = {
   ],
   Guia: [
     ["id", "secao", "ordem", "titulo", "conteudo"],
+    // id reservado: vira o botão do álbum de fotos (src/lib/fotos.ts); link de exemplo
+    ["fotos", "fotos", "0", "Fotos da viagem", "https://photos.app.goo.gl/exemplo"],
     ["g01", "antes de viajar", "1", "Documentos", "Passaporte válido + visto americano. Crianças: autorização de viagem se não estiverem com os dois pais."],
     ["g02", "antes de viajar", "2", "Chip de celular", "eSIM internacional resolve — contratar na semana do embarque."],
     ["g03", "no aeroporto", "1", "Imigração", "Baixar o app MPC (Mobile Passport Control) antes da fila — economiza mais de uma hora."],

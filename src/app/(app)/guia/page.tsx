@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { Texto } from "@/components/Campo";
 import { CardExpansivel } from "@/components/Detalhe";
-import { BedIcon, ChevronRightIcon, PlaneIcon } from "@/components/icons";
+import { BedIcon, CameraIcon, ChevronRightIcon, ExternalIcon, PlaneIcon } from "@/components/icons";
 import { getSession } from "@/lib/auth";
 import { ddmm } from "@/lib/format";
-import { getEstadias, getGuia, getIdaDoGrupo, GRUPO_DO_NUCLEO } from "@/lib/queries";
+import { getAlbumFotos, getEstadias, getGuia, getIdaDoGrupo, GRUPO_DO_NUCLEO } from "@/lib/queries";
 
 export const metadata = { title: "Guia · Orlando 2027" };
 
@@ -45,8 +45,9 @@ function Atalho({
 
 export default async function GuiaPage() {
   const session = await getSession();
-  const [secoes, ida, estadias] = await Promise.all([
+  const [secoes, album, ida, estadias] = await Promise.all([
     getGuia(),
+    getAlbumFotos(),
     getIdaDoGrupo((session && GRUPO_DO_NUCLEO[session.user.nucleo]) ?? "familia"),
     getEstadias(),
   ]);
@@ -85,6 +86,26 @@ export default async function GuiaPage() {
               "confirmação e endereço",
             ]}
           />
+          {/* álbum compartilhado: abre fora do site */}
+          {album && (
+            <a
+              href={album.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="col-span-2 flex items-center gap-3.5 rounded-card border border-gold/40 bg-[linear-gradient(135deg,rgba(246,196,83,0.14),rgba(246,196,83,0.03))] p-4"
+            >
+              <div className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[12px] bg-gold/[0.14]">
+                <CameraIcon width={19} height={19} className="text-gold-light" />
+              </div>
+              <div className="flex min-w-0 grow flex-col">
+                <span className="text-[14px] font-extrabold">{album.titulo}</span>
+                <span className="text-[11.5px] leading-snug text-ink-muted">
+                  o álbum de todo mundo{album.onde ? ` no ${album.onde}` : ""}
+                </span>
+              </div>
+              <ExternalIcon width={15} height={15} className="shrink-0 text-gold-light" />
+            </a>
+          )}
         </div>
       </section>
 

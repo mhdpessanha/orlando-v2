@@ -4,6 +4,7 @@ import { avatarVariant } from "./avatars";
 import { avatarDaPessoa, caricatura, type AvatarInfo } from "./caricaturas";
 import { db } from "./db";
 import { hojeBrasilia, mesmoDiaMes, moeda, parseISO, somarDias } from "./format";
+import { ID_FOTOS, linkDoAlbum, ondeFicaOAlbum } from "./fotos";
 import { magiaOrdemDoDia } from "./magia";
 import { quandoVoo } from "./viagem";
 
@@ -234,8 +235,20 @@ export function getEstadias() {
   return db.accommodation.findMany({ orderBy: [{ checkin: "asc" }, { id: "asc" }] });
 }
 
+// Álbum compartilhado das fotos (linha reservada da aba Guia; ver src/lib/fotos.ts)
+export async function getAlbumFotos() {
+  const linha = await db.guideEntry.findUnique({ where: { id: ID_FOTOS } });
+  const url = linkDoAlbum(linha?.conteudo);
+  return linha && url ? { titulo: linha.titulo, url, onde: ondeFicaOAlbum(url) } : null;
+}
+
+export type AlbumFotos = NonNullable<Awaited<ReturnType<typeof getAlbumFotos>>>;
+
 export async function getGuia() {
-  const entries = await db.guideEntry.findMany({ orderBy: [{ ordem: "asc" }, { id: "asc" }] });
+  const entries = await db.guideEntry.findMany({
+    where: { id: { not: ID_FOTOS } }, // a linha do álbum vira botão, não item do guia
+    orderBy: [{ ordem: "asc" }, { id: "asc" }],
+  });
   const secoes = new Map<string, typeof entries>();
   for (const e of entries) {
     const lista = secoes.get(e.secao) ?? [];

@@ -3,11 +3,13 @@ import {
   BagIcon,
   BallotIcon,
   CalendarIcon,
+  CameraIcon,
   ChevronRightIcon,
+  ExternalIcon,
   SparkleIcon,
 } from "@/components/icons";
 import { chipPrazo, diaMes } from "@/lib/format";
-import type { getComprasResumo, getDecisoesResumo, getHomeData } from "@/lib/queries";
+import type { AlbumFotos, getComprasResumo, getDecisoesResumo, getHomeData } from "@/lib/queries";
 
 // Peças da home que aparecem antes e durante a viagem. Server-safe.
 
@@ -107,6 +109,29 @@ export function CardCompras({ compras }: { compras: NonNullable<Awaited<ReturnTy
       </div>
       <ChevronRightIcon width={15} height={15} className="shrink-0 text-ink-faint" />
     </Link>
+  );
+}
+
+// Álbum compartilhado das fotos: abre fora do site (app do Google Fotos, se instalado)
+export function CardFotos({ album }: { album: AlbumFotos }) {
+  return (
+    <a
+      href={album.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="flex items-center gap-3.5 rounded-card border border-[rgba(255,143,102,0.4)] bg-[linear-gradient(135deg,rgba(255,143,102,0.14),rgba(246,196,83,0.05))] px-4 py-[15px]"
+    >
+      <div className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[13px] bg-[rgba(255,143,102,0.16)]">
+        <CameraIcon width={20} height={20} className="text-[#ff8f66]" />
+      </div>
+      <div className="flex min-w-0 grow flex-col gap-0.5">
+        <span className="text-[14px] font-extrabold">{album.titulo}</span>
+        <span className="text-[12px] leading-snug text-ink-muted">
+          o álbum de todo mundo{album.onde ? ` no ${album.onde}` : ""} · envie as suas em qualidade original
+        </span>
+      </div>
+      <ExternalIcon width={15} height={15} className="shrink-0 text-ink-faint" />
+    </a>
   );
 }
 
