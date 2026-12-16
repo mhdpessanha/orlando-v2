@@ -1,20 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Avatar from "@/components/Avatar";
-import { BedIcon, CakeIcon, ChevronLeftIcon, ChevronRightIcon, StarIcon, UsersIcon } from "@/components/icons";
+import BannerAniversario from "@/components/BannerAniversario";
+import { BedIcon, ChevronLeftIcon, ChevronRightIcon, StarIcon, UsersIcon } from "@/components/icons";
 import { getSession } from "@/lib/auth";
 import { hrefClassificar, notaInfo, precisaTroca, trocaLabel } from "@/lib/atracoes";
 import { avatarDaPessoa } from "@/lib/caricaturas";
-import {
-  aniversarioAno,
-  ddmm,
-  diaSemanaCurto,
-  mesmoDiaMes,
-  parseISO,
-  periodoEstadia,
-  tituloDia,
-} from "@/lib/format";
-import { hexRgba, PARQUE_INFO, PERIODO_INFO } from "@/lib/parques";
+import { ddmm, diaSemanaCurto, mesmoDiaMes, periodoEstadia, tituloDia } from "@/lib/format";
+import { earlyEntryLabel, hexRgba, PARQUE_INFO, PERIODO_INFO } from "@/lib/parques";
 import {
   contarPlanoCriancas,
   getAtracoes,
@@ -54,6 +47,8 @@ export default async function DiaPage({ params }: { params: Promise<{ id: string
   const meusFilhos = criancasDoParque?.criancas.filter((c) => c.minha) ?? [];
 
   const parque = dia.parqueCode ? PARQUE_INFO[dia.parqueCode] : null;
+  // "nao" na planilha não é horário de Early Entry: fica sem selo
+  const earlyEntry = earlyEntryLabel(dia.earlyEntry);
   const aniversariantes = pessoas.filter(
     (p) => p.aniversario && mesmoDiaMes(p.aniversario, dia.data),
   );
@@ -83,36 +78,15 @@ export default async function DiaPage({ params }: { params: Promise<{ id: string
         </div>
       </div>
 
-      {aniversariantes.map((p) => {
-        const ano = aniversarioAno(p.aniversario!);
-        const idade = ano ? parseISO(dia.data).getUTCFullYear() - ano : null;
-        const lugar = parque ? `no ${parque.nome}` : "em Orlando";
-        return (
-          <div
-            key={p.id}
-            className="flex items-center gap-3.5 rounded-card border border-gold/50 bg-[linear-gradient(135deg,rgba(246,196,83,0.2),rgba(246,196,83,0.06))] px-4 py-[15px]"
-          >
-            <div className="relative shrink-0">
-              <Avatar
-                a={avatarDaPessoa(p, indices.get(p.id) ?? 0)}
-                size={46}
-                style={{ boxShadow: "0 0 0 2px #f6c453" }}
-              />
-              <span className="absolute -bottom-1 -right-1 flex h-[20px] w-[20px] items-center justify-center rounded-full bg-gold text-night-deep">
-                <CakeIcon width={12} height={12} strokeWidth={2.2} />
-              </span>
-            </div>
-            <div className="flex flex-col gap-0.5">
-              <span className="font-display text-[16px] font-semibold text-gold-light">
-                Hoje é aniversário {p.nome === "Joana" ? "da" : "de"} {p.nome}
-              </span>
-              <span className="text-[12.5px] text-ink-soft">
-                {idade ? `${idade} anos, comemorados ${lugar}.` : `comemorado ${lugar}.`}
-              </span>
-            </div>
-          </div>
-        );
-      })}
+      {aniversariantes.map((p) => (
+        <BannerAniversario
+          key={p.id}
+          pessoa={p}
+          a={avatarDaPessoa(p, indices.get(p.id) ?? 0)}
+          data={dia.data}
+          lugar={parque ? `no ${parque.nome}` : "em Orlando"}
+        />
+      ))}
 
       {parque && (
         <div
@@ -131,11 +105,11 @@ export default async function DiaPage({ params }: { params: Promise<{ id: string
           <span className="font-display text-[36px] font-semibold leading-none">
             {parque.nome}
           </span>
-          {(dia.earlyEntry || dia.destaque) && (
+          {(earlyEntry || dia.destaque) && (
             <div className="flex flex-wrap gap-2">
-              {dia.earlyEntry && (
+              {earlyEntry && (
                 <span className="rounded-full border border-[rgba(255,255,255,0.15)] bg-white/[0.07] px-3 py-[7px] text-[12px] font-bold text-ink-soft">
-                  {/^sim$/i.test(dia.earlyEntry) ? "Early Entry" : `Early Entry ${dia.earlyEntry}`}
+                  {earlyEntry}
                 </span>
               )}
               {dia.destaque && (

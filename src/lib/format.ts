@@ -62,17 +62,41 @@ export function agoraOrlando(agora = new Date()): { data: string; hora: string }
   return { data: `${p.year}-${p.month}-${p.day}`, hora: `${p.hour}:${p.minute}` };
 }
 
-// Dias corridos de hoje (Brasília) até a data. 0 = hoje; negativo = passou.
-export function diasAte(data: string, agora = new Date()): number {
-  return Math.round((parseISO(data).getTime() - parseISO(hojeBrasilia(agora)).getTime()) / 86_400_000);
+// Dias corridos entre duas datas AAAA-MM-DD. 0 = mesmo dia; negativo = `ate` já passou.
+export function diasEntre(de: string, ate: string): number {
+  return Math.round((parseISO(ate).getTime() - parseISO(de).getTime()) / 86_400_000);
 }
 
-export function chipPrazo(data: string): string {
-  const d = diasAte(data);
+// Dias corridos de hoje (Brasília) até a data. 0 = hoje; negativo = passou.
+export function diasAte(data: string, agora = new Date()): number {
+  return diasEntre(hojeBrasilia(agora), data);
+}
+
+// `hoje` = data-base (Brasília por padrão; na viagem, a home passa a data de Orlando)
+export function chipPrazo(data: string, hoje = hojeBrasilia()): string {
+  const d = diasEntre(hoje, data);
   if (d === 0) return "é hoje";
   if (d === 1) return "amanhã";
   if (d < 0) return "feito?";
   return `em ${d} dias`;
+}
+
+// "2027-01-09", 1 → "2027-01-10"
+export function somarDias(data: string, n: number): string {
+  return new Date(parseISO(data).getTime() + n * 86_400_000).toISOString().slice(0, 10);
+}
+
+// Período da Agenda pela hora ("HH:MM"): manhã até 12h, tarde até 18h, depois noite.
+export function periodoDaHora(hora: string): "manha" | "tarde" | "noite" {
+  const h = Number(hora.slice(0, 2));
+  return h < 12 ? "manha" : h < 18 ? "tarde" : "noite";
+}
+
+// "09:05" → "9h05"; "10:00" → "10h"; "09:37 (+1)" → "9h37 (+1)"
+export function horaCurta(hora: string): string {
+  const m = hora.match(/^(\d{1,2}):(\d{2})(.*)$/);
+  if (!m) return hora;
+  return `${Number(m[1])}h${m[2] === "00" ? "" : m[2]}${m[3]}`;
 }
 
 // Aniversário na planilha pode ser "AAAA-MM-DD" ou "DD/MM" (sem ano).

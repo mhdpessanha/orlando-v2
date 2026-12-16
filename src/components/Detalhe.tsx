@@ -118,6 +118,34 @@ export function CardExpansivel({ titulo, rotulo, className, children, detalhe }:
   );
 }
 
+// Linha de lista que abre a folha ao toque, sem o rodapé "detalhes" do card.
+export function ItemExpansivel({ titulo, rotulo, className, children, detalhe }: CardExpansivelProps) {
+  const [aberta, setAberta] = useState(false);
+  const fechar = useCallback(() => setAberta(false), []);
+
+  return (
+    <>
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={() => setAberta(true)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setAberta(true);
+          }
+        }}
+        className={`cursor-pointer transition-colors active:bg-white/[0.09] ${className ?? ""}`}
+      >
+        {children}
+      </div>
+      <Folha aberta={aberta} onFechar={fechar} titulo={titulo} rotulo={rotulo}>
+        {detalhe}
+      </Folha>
+    </>
+  );
+}
+
 type TituloExpansivelProps = {
   titulo: string;
   rotulo?: string;

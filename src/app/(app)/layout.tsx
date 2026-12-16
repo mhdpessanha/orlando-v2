@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import Avatar from "@/components/Avatar";
-import { getAvatares, getDecisoesResumo } from "@/lib/queries";
+import { somarDias } from "@/lib/format";
+import { getAvatares, getDecisoesResumo, TRIP_INICIO } from "@/lib/queries";
 import { ChatIcon, SparkleIcon } from "@/components/icons";
 import NavPill from "@/components/NavPill";
 import SyncButton from "@/components/SyncButton";
@@ -58,6 +59,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <span aria-hidden>·</span>
             <Link href="/pendencias" className="underline underline-offset-2 hover:text-ink-muted">
               pendências
+            </Link>
+            <span aria-hidden>·</span>
+            {/* prévia do modo viagem: a home como vai estar num dia de parque */}
+            <Link href={`/?simular=${somarDias(TRIP_INICIO, 2)}T10:30`} className="underline underline-offset-2 hover:text-ink-muted">
+              prévia
             </Link>
             <span aria-hidden>·</span>
             <SyncButton />
